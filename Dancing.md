@@ -1,83 +1,177 @@
-# Machine: Dancing
+# Dancing
+<img width="1604" height="236" alt="intro" src="https://github.com/user-attachments/assets/a75c5682-0846-44f6-95c0-104c859f4cb5" />
 
-- **Environment:** HTB Starting Point
-- **Difficulty:** Very Easy
-- **Tags:** SMB, Windows, Anonymous Access, File Exposure
+
+> **Difficulty:** Very Easy | **OS:** Windows | **Attack Service:** SMB (TCP 445)
+>
+> **Goal:** Find the SMB shares, access one without a password, and get the flag.
+
 ---
- 
-## 1. Executive Summary
- 
-- **Vulnerability:** SMB anonymous share exposure with no authentication enforcement
-- **Entry vector:** Unauthenticated SMB session with guest-level share enumeration
-- **Exploit result:** Sensitive file retrieved directly from user share namespace
-- **Root cause:** Guest access enabled on SMB with no ACL enforcement on user directories
-- **Real-world equivalent:** Exposed internal Windows file share leaking user data across enterprise network
+
+## Before You Start
+
+Complete the basic setup from the main README first:
+
+1. Activate the HTB machine and copy its IP address.
+2. Connect to the HTB VPN using OpenVPN.
+3. Check connectivity with `ping`.
+
+Once the target responds, follow the steps below.
+
 ---
- 
-## 2. Attack Path (Decision Chain ONLY)
- 
-**Decision →** SMB service exposure detected
-**Why:** Open SMB port on Windows target indicates file-sharing attack surface
-**Outcome:** Attack surface confirmed as share enumeration, not exploit development
-**Learning:** Windows + SMB = test anonymous access before any other vector
- 
-**Decision →** Anonymous session attempted against SMB
-**Why:** SMB guest access is a common misconfiguration in Windows environments
-**Outcome:** Authentication boundary bypassed — share listing obtained without credentials
-**Learning:** Null/guest auth is the first test against any SMB service; success collapses the entire auth model
- 
-**Decision →** Shares classified as SYSTEM vs USER
-**Why:** System shares (IPC$, ADMIN$, C$) are administrative — user shares carry actual data
-**Outcome:** WorkShares identified as the only non-default, user-controlled share
-**Learning:** Deprioritize default shares immediately; custom share names are the real target
- 
-**Decision →** User directory structure enumerated within WorkShares
-**Why:** Decentralized user directories in SMB shares imply personal file storage
-**Outcome:** Sensitive artifact located in user subfolder
-**Learning:** In SMB environments, user-named directories are primary data exfiltration targets
- 
-**Decision →** File extracted via SMB transfer primitive
-**Why:** Share access grants direct file retrieval — no shell or privilege escalation required
-**Outcome:** Flag obtained
-**Learning:** Unauthenticated share access = direct exfiltration path; exploitation phase unnecessary
- 
+
+## 1. Scan the target
+
+**Why:** To find open ports and the services running on them.
+
+```bash
+nmap -Pn -sC -sV -p- --min-rate 1000 <TARGET_IP>
+```
+
+**Result:** Several Windows ports are open. The most interesting one is `445/tcp` (**SMB**), which Windows uses for file and folder sharing.
+
+| Port | Service | What it does |
+|---|---|---|
+| 135 | MSRPC | Windows Remote Procedure Call |
+| 139 | NetBIOS | Legacy Windows networking |
+| 445 | SMB | File and printer sharing |
+| 5985 | WinRM | Windows remote management |
+
+**Screenshot 1: Nmap results**
+
+<img width="792" height="576" alt="n-map" src="https://github.com/user-attachments/assets/1832589a-c79e-46f6-a7ea-4f53d97b5c45" />
+
+
 ---
- 
-## 3. High-Value Intelligence Layer
- 
-**Recon**
-- Windows SMB exposure indicated file-sharing surface; authentication absence eliminated exploit development phase entirely
-**Enumeration**
-- SYSTEM vs USER share separation revealed standard Windows SMB layout; user share namespace confirmed as primary data exposure point
-**Root Cause**
-- SMB guest access enabled with no ACL enforcement on user directories; sensitive files stored directly in accessible share namespace — three independent control failures required to reach this state
-**Security Fix**
-- Disable anonymous/guest SMB sessions; enforce NTLM or Kerberos authentication with explicit ACLs per share; remove sensitive files from any guest-readable namespace
+
+## 2. Identify the vulnerability
+
+**Why:** SMB shares files across a network. If the permissions are set wrong, anyone can access them without a password. An open SMB port is not a vulnerability by itself, so we need to test it.
+
 ---
- 
-## 4. Pattern Recognition Engine
- 
-**Pattern: SMB Guest Share Exposure**
-- **Signal:** SMB service reachable without credential challenge
-- **Trigger:** Anonymous session returns share listing
-- **Shortcut:** Windows + open SMB → test null/guest auth before any exploit path; success means the authentication model is already collapsed
-- **Class:** SMB guest, FTP anonymous, NFS no-auth, Redis no-auth, LDAP null bind
-**Pattern: User-Directory Data Leakage via Share Access**
-- **Signal:** Multiple user-named directories visible inside accessible share
-- **Trigger:** Sensitive file appears directly inside user subfolder with no additional auth gate
-- **Shortcut:** In SMB environments, classify shares as SYSTEM vs USER immediately — user shares are always the primary exfiltration target
+
+## 3. List the SMB shares
+
+```bash
+smbclient -L //<TARGET_IP>/ -N
+```
+
+- `-L` lists the available shares.
+- `-N` means no password, so we are testing anonymous access.
+
+**Result:** Four shares were found.
+
+| Share | Description |
+|---|---|
+| `ADMIN$` | Default administrative share |
+| `C$` | Default share for the C: drive |
+| `IPC$` | Used for inter-process communication |
+| `WorkShares` | Not a default share, so worth checking |
+
+`WorkShares` stands out because the other three are standard Windows shares.
+
+**Screenshot 2: Share names**
+
+<img width="778" height="214" alt="sharename" src="https://github.com/user-attachments/assets/384ca9f2-52b0-46e6-a0f3-187375bc5ee5" />
+
+
 ---
- 
-## 5. Defensive Insight (Blue Team Mapping)
- 
-- **Fix:** Disable anonymous and guest SMB sessions; enforce authenticated access (NTLM/Kerberos) on all shares
-- **Control:** Per-share ACL hardening with explicit user/group allow-lists; network segmentation isolating file services from general access
-- **Detection:** Alert on Windows Event ID 4624 (anonymous logon type 3) + subsequent SMB share enumeration (`IPC$` access followed by rapid `TREE CONNECT` requests across multiple shares within same session)
+
+## 4. Connect to the machine
+
+```bash
+smbclient //<TARGET_IP>/WorkShares -N
+```
+
+We got the `smb: \>` prompt **without a password**. The server allows anonymous access to this share.
+
+
 ---
- 
-## 6. Mistakes & Corrections
- 
-- **Mistake:** Prioritized system shares (ADMIN$, C$, IPC$) before user shares
-- **Cause:** Over-indexing on share count and visibility instead of access logic — default shares rarely contain user data
-- **Fix:** Immediately classify shares into SYSTEM vs USER on discovery; enumerate user shares first
-- **Future rule:** Custom share names = user data; default administrative share names = infrastructure noise; always enumerate in that order
+
+## 5. Explore the share
+we found two directories and explore both found worknotes.txt on Amy.J, which contain simple instruction and James.P contain the flad.txt, we needed,
+
+```bash
+ls
+```
+
+Two directories are inside: `Amy.J` and `James.P`.
+
+- `Amy.J` contains `worknotes.txt`.
+- `James.P` contains `flag.txt`.
+
+Useful SMB commands:
+
+| Command | Purpose |
+|---|---|
+| `ls` | List files |
+| `cd` | Change directory |
+| `get` | Download a file |
+| `exit` | Close the session |
+
+**Screenshot 3: SMB command and anonymous login**
+
+<img width="936" height="658" alt="smb" src="https://github.com/user-attachments/assets/d79e03d8-d7d5-482d-b744-1ffdce10155c" />
+
+---
+
+## 6. Download and read the flag
+
+```bash
+cd James.P
+get flag.txt
+exit
+```
+
+Back on our own machine, read the file:
+
+```bash
+cat flag.txt
+```
+
+Copy the flag and submit it on Hack The Box.
+
+**Screenshot 4: Flag**
+
+<img width="310" height="68" alt="flag" src="https://github.com/user-attachments/assets/3ce147d1-2f30-4eb0-8a6e-8cce8f206b8f" />
+
+
+---
+
+## 7. Escalate to root
+
+Not needed. The flag was reachable through anonymous access.
+
+---
+
+## Extra: RPC enumeration
+
+We also tried RPC to see if anonymous access would reveal more system information.
+
+```bash
+rpcclient -U "" -N <TARGET_IP>
+```
+
+The session opened, but both tests were denied:
+
+| Command | Result |
+|---|---|
+| `srvinfo` | `NT_STATUS_ACCESS_DENIED` |
+| `lsaquery` | `NT_STATUS_ACCESS_DENIED` |
+
+**Lesson:** Connecting to a service and being allowed to use it are different things. Failed tests are still useful findings.
+
+---
+
+## Security Findings
+
+- **Exposed service:** SMB on TCP 445.
+- **Weakness:** The `WorkShares` share allows anonymous access.
+- **Impact:** Anyone on the network can read and download files from the share.
+- **Fix:** Disable anonymous access to shares and restrict permissions to the users who need them.
+
+> This machine needed no software exploit. The problem was a **misconfiguration**, not a bug.
+
+---
+
+**Status:** `[Completed]`
