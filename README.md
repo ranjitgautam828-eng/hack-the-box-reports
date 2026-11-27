@@ -1,75 +1,101 @@
-# HTB Labs — Attack Intelligence Repository
- 
-**Environment:** Hack The Box Starting Point + Progressive Machines
-**Status:** Active — updated continuously as machines are completed
- 
+<p align="center">
+  <img width="100%" alt="Hack The Box Reports banner" src="https://capsule-render.vercel.app/api?type=waving&color=0:0d1117,100:9FEF00&height=230&section=header&text=HACK%20THE%20BOX&fontSize=62&fontColor=ffffff&fontAlignY=38&animation=fadeIn&desc=Machines%20Completed%3A%202&descSize=26&descAlignY=62&descColor=ffffff">
+</p>
+
+<p align="center">
+  <img alt="Typing animation" src="https://readme-typing-svg.demolab.com?font=Fira+Code&weight=600&size=22&pause=1200&color=9FEF00&center=true&vCenter=true&width=750&lines=Machines+Completed%3A+2;Retired+%26+Starting+Point+machines+only;Walkthroughs+%2B+how+I+think+about+them">
+</p>
+
+# Hack The Box Reports
+
+Walkthroughs and notes from my Hack The Box practice, written as a mix of learning log and research.
+
+Each report explains **what I did, how I thought about it, and why it worked**. The goal is to understand how real services and systems behave, and how they can be tested.
+
 ---
- 
-## What This Repository Is
- 
-This is a structured security learning repository built on top of Hack The Box lab machines.
- 
-Each machine completed produces a single intelligence report — not a walkthrough, not a command log.
-The reports reconstruct **why** the attack worked, not just **what** was run.
- 
-The focus is on building reusable attacker thinking:
-- Recognizing vulnerability patterns before exploitation
-- Understanding root causes at the system level
-- Mapping attack paths to defensive controls
+
+## About This Repo
+
+Knowing how a computer works is one thing. Knowing how real systems and services run in the real world is another. Hack The Box is a good place to learn that, because every machine runs a different service (Telnet, FTP, web servers, databases and more), each with its own weaknesses.
+
+For every machine I try to answer:
+
+- What service is running, and what is it used for in real life?
+- How did I find the weakness?
+- Why did the attack work?
+- How should the service have been secured?
+
 ---
- 
-## What You Will Find Here
- 
-For every machine completed, one write-up file containing:
- 
-**Attack Decision Chain**
-The logical sequence of decisions that moved the attack forward — each step justified by what changed in the attacker's understanding of the target.
- 
-**Pattern Recognition Engine**
-Abstract, reusable patterns extracted from each machine. Not machine-specific observations — portable mental models that apply across different services, environments, and difficulty levels.
- 
-**Root Cause Analysis**
-Why the system was vulnerable at a technical and design level — not just what misconfiguration was present, but why that class of failure exists in real environments.
- 
-**Blue Team Mapping**
-Specific fixes, class-level controls, and exact log events or monitoring signals that would detect the attack — written for a security analyst, not a student.
- 
-**Mistakes & Decision Corrections**
-Real errors made during each machine — documented with root cause and a portable future rule. This section only exists when a real mistake occurred.
- 
+
+## What Is Included
+
+Only machines where publishing a walkthrough is allowed:
+
+- **Retired machines**
+- **Starting Point machines**
+
+I do **not** publish walkthroughs for active machines. Those are done privately, and I will add them once it is allowed.
+
 ---
- 
-## Repository Structure
- 
-```text
-htb-labs/
-│
-├── README.md
-│
-├── Fawn.md
-│
-├── Redeemer.md
-│
-├── Appointment.md
-│
-├── Sequel.md
-│
-└── [new machines added continuously]
+
+## Getting Started (Same for Every Machine)
+
+Before attacking any machine, you need to set up your connection. I do not repeat these steps in every report.
+
+### 1. Activate the HTB machine
+
+Start the machine on Hack The Box and copy its IP address. Also download your VPN file (`.ovpn`) from HTB.
+
+### 2. Connect to the HTB VPN
+
+```bash
+sudo openvpn your-htb-file.ovpn
 ```
- 
-One folder per machine. One file per folder. No noise.
- 
+
+Keep this terminal running and open a new one for the rest of the work.
+
+**Why use a VPN?** The target machine lives on HTB's private network. The VPN connects your computer to that network, so both machines are on the same "lane" and can talk to each other.
+
+### 3. Check connectivity (do not skip this)
+
+```bash
+ping <TARGET_IP>
+```
+
+Replies mean you can reach the target. No reply does not always mean it is down, since ICMP can be blocked. Stop with `CTRL + C`.
+
+> **Tip from experience:** Sometimes you are not actually connected. If there are no replies, download a fresh VPN file and reconnect, then check connectivity again. I have run `nmap` many times without being connected and wasted a lot of time.
+
+> **Full example with screenshots:** see [Meow.md](Meow.md). It is the only report that covers these three setup steps in detail.
+
 ---
- 
-## What This Is Not
- 
-- Not a step-by-step reproduction guide
-- Not a command reference or cheat sheet
-- Not a CTF solution dump
+
+## Attack Methodology
+
+This is the general approach I follow on every machine:
+
+1. Activate the HTB machine.
+2. Connect to the HTB VPN using OpenVPN.
+3. Check connectivity with `ping`.
+4. Scan the target.
+5. Identify the vulnerability.
+6. Connect to the machine.
+7. Escalate to root if required.
+8. Read the flag(s) and submit.
+
+Steps 1 to 3 are the setup above. Reports for other machines start from step 4: reconnaissance to find which services are running, then finding a weakness and getting in.
+
+### User flag and root flag
+
+Easy machines often give you the flag right away. Harder machines usually have **two flags**:
+
+- **User flag:** found after getting a normal user account on the machine.
+- **Root flag:** found after escalating privileges to root (administrator), which gives full control.
+
+That is why step 7 exists. Some machines need it, and some do not.
+
 ---
- 
+
 ## Disclaimer
- 
-All activity performed on legal, isolated lab environments provided by Hack The Box.
-No real-world systems targeted. For educational purposes only.
- 
+
+This repo is for learning and research only. All testing is done on Hack The Box machines that I am allowed to attack. Do not use these techniques against systems you do not own or have permission to test.
