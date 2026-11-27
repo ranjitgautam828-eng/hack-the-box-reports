@@ -1,78 +1,113 @@
-# Machine: Fawn
-- **Environment:** HTB Lab
-- **Difficulty:** Very Easy
-- **Tags:** FTP, Anonymous Access, Misconfiguration, File Exposure, Linux
+# Fawn
+
+<img width="1597" height="198" alt="Fawn" src="https://github.com/user-attachments/assets/0322f608-f9e1-4286-acf2-cf0913ccb82c" />
+
+> **Difficulty:** Very Easy | **Attack Service:** FTP (TCP 21)
+>
+> **Goal:** Find the running service, log in as `anonymous`, and get the flag.
+
 ---
- 
-## 1. Executive Summary
- 
-- **Vulnerability:** Anonymous FTP misconfiguration allowing unauthenticated access
-- **Entry vector:** Public FTP login with anonymous credentials
-- **Exploit result:** Direct file exposure and retrieval of sensitive artifact
-- **Root cause:** Disabled authentication boundary on file transfer service
-- **Real-world equivalent:** Exposed enterprise FTP server leaking internal data
+
+## Before You Start
+
+Complete the basic setup from the main README first:
+
+1. Activate the HTB machine and copy its IP address.
+2. Connect to the HTB VPN using OpenVPN.
+3. Check connectivity with `ping`.
+
+Once the target responds, follow the steps below.
+
 ---
- 
-## 2. Attack Path (Decision Chain ONLY)
- 
-**Decision →** Identify FTP service exposure
-**Why:** Open port indicates file transfer surface
-**Outcome:** Target class confirmed
-**Learning:** Service enumeration defines attack surface
- 
-**Decision →** Test authentication boundary via default access mode
-**Why:** FTP commonly supports anonymous login — primary failure vector in legacy services
-**Outcome:** Authentication bypass succeeds
-**Learning:** Default credential logic is the first test against any legacy file service
- 
-**Decision →** Enumerate exposed filesystem via directory listing
-**Why:** Anonymous access grants unauthenticated directory visibility
-**Outcome:** Sensitive file discovered in root directory
-**Learning:** Unauthenticated enumeration immediately reveals extraction path — no exploit needed
- 
-**Decision →** Extract file using transfer primitive
-**Why:** FTP separates execution from transfer layer — no shell required
-**Outcome:** Local copy of target artifact obtained
-**Learning:** File transfer protocol bypasses shell execution requirement entirely — extraction IS the exploit
- 
+
+## 1. Scan the target
+
+**Why:** To find open ports and the services running on them.
+
+```bash
+sudo nmap -Pn -sC -sV -p- --min-rate 1000 <TARGET_IP>
+```
+
+**Result:** Port `21/tcp` is open and running **FTP (File Transfer Protocol)**.
+
+**Screenshot 1: Nmap results**
+
+<img width="775" height="451" alt="n-map" src="https://github.com/user-attachments/assets/5bb1d520-ba15-4d73-af19-745952934ea2" />
+
 ---
- 
-## 3. High-Value Intelligence Layer
- 
-**Recon**
-- File-transfer service identified as primary attack surface with no authentication gating at protocol level
-**Enumeration**
-- Anonymous access granted unrestricted directory visibility; sensitive file in root directory amplified exposure severity
-**Root Cause**
-- FTP daemon configured with anonymous auth enabled, no directory isolation, and sensitive artifacts stored in publicly reachable namespace
-**Security Fix**
-- Disable anonymous FTP; enforce authenticated sessions with chroot isolation on all shared directories
+
+## 2. Identify the vulnerability
+
+**Why:** FTP is an old file transfer service that sends data without encryption. It is often misconfigured to allow **anonymous login**, meaning anyone can log in without a password. That is the first thing to test.
+
 ---
- 
-## 4. Pattern Recognition Engine
- 
-**Pattern: Anonymous Service Trust Failure**
-- **Signal:** Unauthenticated login accepted without credential validation
-- **Trigger:** Successful login with default anonymous identity
-- **Shortcut:** If service allows anonymous entry → assume full filesystem enumeration risk; skip to extraction
-- **Class:** FTP anonymous, Redis no-auth, MongoDB no-auth, SMB guest, LDAP null bind, Elasticsearch open HTTP
-**Pattern: File Exposure Without Exploit Requirement**
-- **Signal:** Sensitive file visible without privilege escalation
-- **Trigger:** Directory listing returns high-value artifact pre-auth
-- **Shortcut:** If file is readable pre-auth → skip exploitation phase entirely, proceed directly to extraction
+
+## 3. Connect to the machine
+
+```bash
+ftp <TARGET_IP>
+```
+
+At the login prompt, use the username:
+
+```text
+anonymous
+```
+
+Leave the password empty and press Enter. It logged us in **without a password**.
+
+
 ---
- 
-## 5. Defensive Insight (Blue Team Mapping)
- 
-- **Fix:** Disable anonymous authentication on FTP service; enforce credential-gated sessions only
-- **Control:** RBAC + chroot isolation on all file transfer services; remove sensitive artifacts from public namespaces
-- **Detection:** Alert on login events where username field is `anonymous` or `ftp` AND a file transfer (`RETR`) completes within the same session
+
+## 4. Explore the files
+
+```bash
+ls
+```
+
+We can see the file we need: `flag.txt`.
+
+**Screenshot 2: ftc**
+<img width="939" height="399" alt="ftp" src="https://github.com/user-attachments/assets/b7cfd768-392d-449f-a052-7b20f1942088" />
+
+
 ---
- 
-## 6. Mistakes & Corrections
- 
-- **Mistake:** Attempting shell-based commands inside FTP session (e.g., `cat`)
-- **Cause:** Misclassification of protocol capability — FTP is transfer-only, not execution environment
-- **Fix:** Use `get` / `put` exclusively inside FTP sessions
-- **Future rule:** FTP = transfer interface only; never attempt shell execution within protocol boundary
- 
+
+## 5. Download the flag
+
+```bash
+get flag.txt
+```
+
+This downloads `flag.txt` to our own machine. Type `exit` to leave FTP.
+
+
+---
+
+## 6. Read the flag
+
+On our machine, go to the folder where the file was saved and read it:
+
+```bash
+cat flag.txt
+```
+
+Copy the flag and submit it on Hack The Box.
+
+**Screenshot 3: Flag**
+
+<img width="409" height="68" alt="flag" src="https://github.com/user-attachments/assets/d57f2eca-c9f6-456c-b389-a27db9ae721d" />
+
+
+---
+
+## Security Findings
+
+- **Exposed service:** FTP on TCP 21.
+- **Weakness:** Anonymous login allowed with no password.
+- **Impact:** Anyone on the network can read and download files from the server.
+- **Fix:** Disable anonymous FTP access. Use SFTP or SSH instead, since FTP is not encrypted.
+
+---
+
+**Status:** `[Completed]`
